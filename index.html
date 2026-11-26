@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>巴洛克音樂生存戰：時光節奏廳</title>
+    <!-- 引入 Tailwind CSS 進行響應式排版 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Tone.js 進行即時巴洛克音樂旋律與音效合成 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 引入 Google Fonts 襯線體營造古典巴洛克華麗氛圍 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Cinzel:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --gold-primary: #d4af37;
+            --gold-light: #f3e5ab;
+            --velvet-red: #4a0e17;
+            --velvet-dark: #1f0509;
+            --wood-dark: #2c1a12;
+        }
+
+        body {
+            font-family: 'Noto Serif TC', serif;
+            background: radial-gradient(circle at center, #3b0d14 0%, #140306 100%);
+            color: #fdf6e3;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .font-cinzel {
+            font-family: 'Cinzel', 'Noto Serif TC', serif;
+        }
+
+        /* 巴洛克金邊畫框效果 */
+        .baroque-frame {
+            background: linear-gradient(145deg, rgba(44, 26, 18, 0.92), rgba(26, 12, 14, 0.96));
+            border: 3px solid var(--gold-primary);
+            box-shadow: 
+                0 0 25px rgba(212, 175, 55, 0.25),
+                inset 0 0 20px rgba(0, 0, 0, 0.8);
+            position: relative;
+        }
+
+        .baroque-frame::before {
+            content: '';
+            position: absolute;
+            top: 4px; left: 4px; right: 4px; bottom: 4px;
+            border: 1px solid rgba(212, 175, 55, 0.4);
+            pointer-events: none;
+            border-radius: inherit;
+        }
+
+        /* 華麗按鈕樣式 */
+        .btn-baroque {
+            background: linear-gradient(180deg, #5c1922 0%, #360b11 100%);
+            border: 2px solid #d4af37;
+            color: #f3e5ab;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.2);
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-baroque:hover:not(:disabled) {
+            background: linear-gradient(180deg, #7a212d 0%, #4a0e17 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(212, 175, 55, 0.4);
+            border-color: #fff2b2;
+        }
+
+        .btn-baroque:active:not(:disabled) {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        .btn-baroque:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* 答案選中與即時回饋狀態 */
+        .btn-correct {
+            background: linear-gradient(180deg, #1b5e20 0%, #0d3b10 100%) !important;
+            border-color: #69f0ae !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 20px rgba(105, 240, 174, 0.7) !important;
+            animation: pulseSuccess 0.4s ease;
+        }
+
+        .btn-wrong {
+            background: linear-gradient(180deg, #b71c1c 0%, #630808 100%) !important;
+            border-color: #ff5252 !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 20px rgba(255, 82, 82, 0.8) !important;
+            animation: shakeHorizontal 0.4s ease;
+        }
+
+        /* 畫面受擊紅光閃爍 */
+        @keyframes screenDamage {
+            0% { box-shadow: inset 0 0 0 0 rgba(255, 0, 0, 0); }
+            30% { box-shadow: inset 0 0 80px 30px rgba(255, 23, 68, 0.65); }
+            100% { box-shadow: inset 0 0 0 0 rgba(255, 0, 0, 0); }
+        }
+
+        .damage-flash {
+            animation: screenDamage 0.5s ease-out;
+        }
+
+        /* 畫面答對金光閃爍 */
+        @keyframes screenHeal {
+            0% { box-shadow: inset 0 0 0 0 rgba(212, 175, 55, 0); }
+            30% { box-shadow: inset 0 0 60px 20px rgba(212, 175, 55, 0.45); }
+            100% { box-shadow: inset 0 0 0 0 rgba(212, 175, 55, 0); }
+        }
+
+        .heal-flash {
+            animation: screenHeal 0.4s ease-out;
+        }
+
+        @keyframes shakeHorizontal {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+
+        @keyframes pulseSuccess {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+            100% { transform: scale(1); }
+        }
+
+        /* 飄浮文字動畫 (+3秒 / -5秒 / COMBO) */
+        @keyframes floatUpFade {
+            0% { opacity: 1; transform: translateY(0) scale(0.8); }
+            20% { opacity: 1; transform: translateY(-10px) scale(1.15); }
+            100% { opacity: 0; transform: translateY(-45px) scale(1); }
+        }
+
+        .floating-feedback {
+            position: absolute;
+            pointer-events: none;
+            font-weight: 900;
+            animation: floatUpFade 0.9s forwards ease-out;
+            z-index: 50;
+            text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+        }
+
+        /* 音波視覺 Canvas */
+        #visualizerCanvas {
+            width: 100%;
+            height: 90px;
+            border-radius: 0.5rem;
+            background: rgba(15, 5, 8, 0.7);
+            border: 1px solid rgba(212, 175, 55, 0.3);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-3 sm:p-6" id="mainBody">
+
+    <!-- 頂部狀態與生存血條區 (遊戲進行中顯示) -->
+    <header id="hudHeader" class="w-full max-w-3xl mb-3 hidden">
+        <div class="baroque-frame rounded-xl p-3 sm:p-4 flex flex-col gap-2">
+            <!-- 分數、連擊、存活波數 -->
+            <div class="flex justify-between items-center text-sm sm:text-base font-bold">
+                <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded bg-amber-900/80 border border-amber-500/50 text-amber-200">
+                        第 <span id="roundDisplay" class="text-lg text-yellow-400">1</span> 樂章
+                    </span>
+                    <span id="comboBadge" class="hidden px-2.5 py-0.5 rounded bg-gradient-to-r from-amber-600 to-yellow-500 text-black font-black animate-bounce">
+                        🔥 <span id="comboCount">0</span> 連擊！
+                    </span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="text-amber-200">得分: <span id="scoreDisplay" class="text-xl text-yellow-400 font-cinzel">0</span></div>
+                    <button id="replayBtn" title="重新聆聽片段" class="px-3 py-1 rounded-lg bg-amber-700/60 hover:bg-amber-600 border border-amber-400 text-xs sm:text-sm flex items-center gap-1 transition">
+                        🔊 重聽旋律
+                    </button>
+                </div>
+            </div>
+
+            <!-- 生存時間條 (生命值) -->
+            <div class="relative w-full h-6 bg-black/80 rounded-full border border-amber-600/60 overflow-hidden p-0.5">
+                <div id="lifeBar" class="h-full rounded-full transition-all duration-100 ease-linear bg-gradient-to-r from-emerald-500 via-yellow-400 to-amber-300" style="width: 100%;"></div>
+                <div class="absolute inset-0 flex items-center justify-center text-xs sm:text-sm font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,1)]">
+                    ⏳ 生存時間：<span id="timeText">20.0</span> 秒
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主遊戲容器 -->
+    <main class="w-full max-w-3xl">
+        
+        <!-- 1. 開始畫面 (Start Screen) -->
+        <section id="startScreen" class="baroque-frame rounded-2xl p-6 sm:p-10 text-center flex flex-col items-center gap-6">
+            <div class="inline-block px-4 py-1 rounded-full border border-amber-400/50 bg-amber-950/60 text-amber-300 text-xs sm:text-sm tracking-widest">
+                國小高年級藝術與人文 • 音樂欣賞特訓
+            </div>
+            
+            <h1 class="text-3xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-amber-400 to-yellow-600 drop-shadow-md leading-tight">
+                巴洛克音樂生存戰<br>
+                <span class="text-xl sm:text-3xl text-amber-100 font-bold">時光節奏廳</span>
+            </h1>
+
+            <p class="text-amber-100/90 text-sm sm:text-base max-w-xl leading-relaxed">
+                歡迎來到 17～18 世紀的華麗宮廷音樂廳！<br>
+                請仔細聆聽演奏家現場彈奏的經典旋律，在<strong>「生存時間」</strong>歸零前，迅速選出正確的<strong>作曲家</strong>或<strong>樂曲名稱</strong>！
+            </p>
+
+            <!-- 遊戲規則說明卡片 -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full text-left text-xs sm:text-sm">
+                <div class="bg-black/40 border border-amber-500/30 rounded-xl p-3.5">
+                    <div class="text-yellow-400 font-bold text-base mb-1">🎵 聽辨名曲</div>
+                    <p class="text-amber-100/80">收錄巴赫、韋瓦第、韓德爾、帕海貝爾等大師經典旋律。</p>
+                </div>
+                <div class="bg-black/40 border border-amber-500/30 rounded-xl p-3.5">
+                    <div class="text-emerald-400 font-bold text-base mb-1">⚡ 即時回饋</div>
+                    <p class="text-amber-100/80">答對立刻恢復 <span class="text-emerald-300 font-bold">+3.5秒</span> 並觸發連擊加分！</p>
+                </div>
+                <div class="bg-black/40 border border-amber-500/30 rounded-xl p-3.5">
+                    <div class="text-rose-400 font-bold text-base mb-1">💀 生存考驗</div>
+                    <p class="text-amber-100/80">時間每秒流逝，答錯將扣除 <span class="text-rose-300 font-bold">-4秒</span> 並隨關卡加速！</p>
+                </div>
+            </div>
+
+            <!-- 巴洛克大師圖鑑預覽 -->
+            <div class="w-full bg-amber-950/40 border border-amber-500/20 rounded-xl p-3">
+                <div class="text-xs text-amber-300/80 mb-2 font-bold">本場音樂會登場大師</div>
+                <div class="flex flex-wrap justify-center gap-2 text-xs">
+                    <span class="px-2.5 py-1 rounded-full bg-amber-900/60 border border-amber-500/40">🎹 巴赫 (J.S. Bach)</span>
+                    <span class="px-2.5 py-1 rounded-full bg-amber-900/60 border border-amber-500/40">🎻 韋瓦第 (Vivaldi)</span>
+                    <span class="px-2.5 py-1 rounded-full bg-amber-900/60 border border-amber-500/40">🎺 韓德爾 (Handel)</span>
+                    <span class="px-2.5 py-1 rounded-full bg-amber-900/60 border border-amber-500/40">🎼 帕海貝爾 (Pachelbel)</span>
+                </div>
+            </div>
+
+            <button id="startBtn" class="btn-baroque px-8 py-4 rounded-xl text-lg sm:text-xl font-black tracking-wider cursor-pointer w-full sm:w-auto">
+                🎻 開啟音樂廳大門 (開始挑戰)
+            </button>
+        </section>
+
+        <!-- 2. 遊戲進行畫面 (Gameplay Screen) -->
+        <section id="gameScreen" class="baroque-frame rounded-2xl p-4 sm:p-6 hidden flex-col gap-4 relative">
+            
+            <!-- 浮動回饋錨點 -->
+            <div id="feedbackAnchor" class="relative w-full flex justify-center"></div>
+
+            <!-- 視覺化演奏台 -->
+            <div class="flex flex-col gap-2">
+                <div class="flex justify-between items-center text-xs sm:text-sm text-amber-300">
+                    <span id="playingStatus" class="flex items-center gap-1.5 font-bold">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+                        正在演奏巴洛克名曲...
+                    </span>
+                    <span id="instrumentTag" class="px-2 py-0.5 rounded bg-amber-900/70 border border-amber-500/40 text-amber-200">
+                        樂器音色：大鍵琴
+                    </span>
+                </div>
+                <!-- 即時音波與音符跳動 Canvas -->
+                <canvas id="visualizerCanvas"></canvas>
+            </div>
+
+            <!-- 題目提示區 -->
+            <div class="bg-black/50 border border-amber-500/40 rounded-xl p-4 text-center">
+                <div id="questionTypeBadge" class="inline-block px-3 py-0.5 rounded-full bg-amber-600/30 border border-amber-400/50 text-amber-300 text-xs font-bold mb-1.5">
+                    題型：聽旋律猜作曲家
+                </div>
+                <h2 id="questionPrompt" class="text-lg sm:text-2xl font-bold text-white leading-snug">
+                    這首優美的旋律是哪一位巴洛克作曲家的作品？
+                </h2>
+                <p id="musicalHint" class="text-xs sm:text-sm text-amber-200/80 mt-1.5 italic">
+                    💡 音樂線索：有著如詩般優雅的弦樂與大鍵琴伴奏...
+                </p>
+            </div>
+
+            <!-- 四個選項按鈕 -->
+            <div id="optionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-1">
+                <!-- 由 JavaScript 動態生成 4 個選項 -->
+            </div>
+
+            <!-- 即時知識快報條 (答題後瞬間顯示小百科) -->
+            <div id="instantTrivia" class="min-h-[48px] rounded-xl bg-amber-950/70 border border-amber-500/30 px-4 py-2.5 flex items-center justify-center text-center text-xs sm:text-sm text-amber-100 transition-all">
+                🎧 仔細聆聽旋律的節奏與起伏，隨時準備作答！
+            </div>
+        </section>
+
+        <!-- 3. 遊戲結束結算畫面 (Game Over Screen) -->
+        <section id="gameOverScreen" class="baroque-frame rounded-2xl p-6 sm:p-8 text-center hidden flex-col items-center gap-5">
+            <div class="text-4xl sm:text-5xl">⌛</div>
+            <h2 class="text-2xl sm:text-4xl font-black text-amber-400">時光沙漏已耗盡！</h2>
+            <p id="rankTitle" class="text-base sm:text-lg font-bold text-emerald-300 bg-emerald-950/60 border border-emerald-500/40 px-4 py-1 rounded-full">
+                稱號：宮廷見習樂師
+            </p>
+
+            <!-- 成績統計面板 -->
+            <div class="grid grid-cols-3 gap-3 w-full max-w-md bg-black/50 border border-amber-500/40 rounded-xl p-4">
+                <div>
+                    <div class="text-xs text-amber-300/80">最終得分</div>
+                    <div id="finalScore" class="text-2xl sm:text-3xl font-black text-yellow-400 font-cinzel">0</div>
+                </div>
+                <div class="border-x border-amber-500/20">
+                    <div class="text-xs text-amber-300/80">通過樂章</div>
+                    <div id="finalRounds" class="text-2xl sm:text-3xl font-black text-amber-100 font-cinzel">0</div>
+                </div>
+                <div>
+                    <div class="text-xs text-amber-300/80">最高連擊</div>
+                    <div id="finalMaxCombo" class="text-2xl sm:text-3xl font-black text-orange-400 font-cinzel">0</div>
+                </div>
+            </div>
+
+            <!-- 錯題回顧與巴洛克學習筆記 -->
+            <div class="w-full text-left bg-black/40 border border-amber-500/30 rounded-xl p-4 max-h-56 overflow-y-auto">
+                <h3 class="text-sm font-bold text-amber-300 mb-2 flex items-center gap-1.5">
+                    📜 本場音樂會學習回顧（點擊可試聽該曲旋律）：
+                </h3>
+                <ul id="reviewList" class="space-y-2 text-xs sm:text-sm">
+                    <!-- 動態填入本局出現過的樂曲與知識 -->
+                </ul>
+            </div>
+
+            <button id="restartBtn" class="btn-baroque px-8 py-3.5 rounded-xl text-lg font-black tracking-wider cursor-pointer w-full sm:w-auto">
+                🔄 再次挑戰時光節奏廳
+            </button>
+        </section>
+
+    </main>
+
+    <script>
+        /**
+         * ============================================================================
+         * 巴洛克音樂資料庫 (符合國小高年級藝術與人文課程重點)
+         * 包含：作曲家、曲名、音樂特色提示、知識小百科、Tone.js 真实簡譜旋律陣列
+         * ============================================================================
+         */
+        const BAROQUE_SONGS = [
+            {
+                id: 'vivaldi_spring',
+                composer: '韋瓦第 (Vivaldi)',
+                title: '《四季》小提琴協奏曲－〈春〉',
+                instrumentName: '小提琴獨奏音色',
+                synthType: 'violin',
+                hint: '輕快明亮、充滿朝氣，彷彿小鳥在春天枝頭歡唱！',
+                trivia: '韋瓦第有「紅髮神父」之稱，《四季》是描寫春夏秋冬自然景色的標題音樂代表作。',
+                tempo: 135,
+                // 經典《春》第一樂章主題旋律
+                notes: [
+                    { note: 'E5', dur: '8n', time: 0 },
+                    { note: 'G#5', dur: '8n', time: 0.22 },
+                    { note: 'G#5', dur: '8n', time: 0.44 },
+                    { note: 'G#5', dur: '8n', time: 0.66 },
+                    { note: 'F#5', dur: '16n', time: 0.88 },
+                    { note: 'E5', dur: '16n', time: 0.99 },
+                    { note: 'B5', dur: '4n.', time: 1.1 },
+                    { note: 'B5', dur: '16n', time: 1.76 },
+                    { note: 'A5', dur: '16n', time: 1.87 },
+                    { note: 'G#5', dur: '8n', time: 1.98 },
+                    { note: 'G#5', dur: '8n', time: 2.2 },
+                    { note: 'G#5', dur: '8n', time: 2.42 },
+                    { note: 'F#5', dur: '16n', time: 2.64 },
+                    { note: 'E5', dur: '16n', time: 2.75 },
+                    { note: 'B5', dur: '4n.', time: 2.86 }
+                ]
+            },
+            {
+                id: 'bach_minuet',
+                composer: '巴赫 (J.S. Bach)',
+                title: '《G大調小步舞曲》',
+                instrumentName: '大鍵琴 (Harpsichord)',
+                synthType: 'harpsichord',
+                hint: '優雅的三拍子舞曲，旋律階梯般上下流動，是初學鋼琴必彈名曲。',
+                trivia: '巴赫被尊稱為「音樂之父」，他的作品結構嚴謹、對位法精妙絕倫。',
+                tempo: 120,
+                // G大調小步舞曲 BWV Anh. 114
+                notes: [
+                    { note: 'D5', dur: '4n', time: 0 },
+                    { note: 'G4', dur: '8n', time: 0.45 },
+                    { note: 'A4', dur: '8n', time: 0.67 },
+                    { note: 'B4', dur: '8n', time: 0.9 },
+                    { note: 'C5', dur: '8n', time: 1.12 },
+                    { note: 'D5', dur: '4n', time: 1.35 },
+                    { note: 'G4', dur: '4n', time: 1.8 },
+                    { note: 'G4', dur: '4n', time: 2.25 },
+                    { note: 'E5', dur: '4n', time: 2.7 },
+                    { note: 'C5', dur: '8n', time: 3.15 },
+                    { note: 'D5', dur: '8n', time: 3.37 },
+                    { note: 'E5', dur: '8n', time: 3.6 },
+                    { note: 'F#5', dur: '8n', time: 3.82 },
+                    { note: 'G5', dur: '4n', time: 4.05 }
+                ]
+            },
+            {
+                id: 'bach_toccata',
+                composer: '巴赫 (J.S. Bach)',
+                title: '《d小調觸技曲與賦格》',
+                instrumentName: '教堂管風琴 (Organ)',
+                synthType: 'organ',
+                hint: '由教堂管風琴演奏，開頭震撼人心、充滿戲劇張力與神祕感！',
+                trivia: '管風琴是巴洛克時期教堂最重要的樂器，被譽為「樂器之王」，音色宏偉壯麗。',
+                tempo: 100,
+                // d小調觸技曲經典開場
+                notes: [
+                    { note: 'A5', dur: '16n', time: 0 },
+                    { note: 'G5', dur: '16n', time: 0.14 },
+                    { note: 'A5', dur: '2n', time: 0.28 },
+                    { note: 'G5', dur: '16n', time: 1.1 },
+                    { note: 'F5', dur: '16n', time: 1.24 },
+                    { note: 'E5', dur: '16n', time: 1.38 },
+                    { note: 'D5', dur: '16n', time: 1.52 },
+                    { note: 'C#5', dur: '8n', time: 1.66 },
+                    { note: 'D5', dur: '2n', time: 1.95 }
+                ]
+            },
+            {
+                id: 'pachelbel_canon',
+                composer: '帕海貝爾 (Pachelbel)',
+                title: '《D大調卡農》',
+                instrumentName: '弦樂合奏音色',
+                synthType: 'strings',
+                hint: '溫柔祥和、反覆追逐的旋律，常在婚禮或畢業典禮上聽到。',
+                trivia: '「卡農 (Canon)」是一種作曲技法，指不同聲部間隔幾拍模仿同一段旋律，就像輪唱一樣！',
+                tempo: 95,
+                // D大調卡農主旋律
+                notes: [
+                    { note: 'F#5', dur: '4n', time: 0 },
+                    { note: 'E5', dur: '4n', time: 0.55 },
+                    { note: 'D5', dur: '4n', time: 1.1 },
+                    { note: 'C#5', dur: '4n', time: 1.65 },
+                    { note: 'B4', dur: '4n', time: 2.2 },
+                    { note: 'A4', dur: '4n', time: 2.75 },
+                    { note: 'B4', dur: '4n', time: 3.3 },
+                    { note: 'C#5', dur: '4n', time: 3.85 }
+                ]
+            },
+            {
+                id: 'handel_hallelujah',
+                composer: '韓德爾 (Handel)',
+                title: '神劇《彌賽亞》－〈哈利路亞〉',
+                instrumentName: '輝煌銅管與合唱音色',
+                synthType: 'brass',
+                hint: '氣勢磅礡、歡欣鼓舞的讚美詩，聽眾聽到這段常會起立致敬！',
+                trivia: '韓德爾被譽為「神劇之父」，《彌賽亞》中的〈哈利路亞〉是世界最著名的合唱曲之一。',
+                tempo: 125,
+                // 哈利路亞經典動機
+                notes: [
+                    { note: 'D5', dur: '4n.', time: 0 },
+                    { note: 'G4', dur: '8n', time: 0.65 },
+                    { note: 'A4', dur: '8n', time: 0.9 },
+                    { note: 'G4', dur: '4n', time: 1.15 },
+                    { note: 'D5', dur: '4n.', time: 1.75 },
+                    { note: 'G4', dur: '8n', time: 2.4 },
+                    { note: 'A4', dur: '8n', time: 2.65 },
+                    { note: 'G4', dur: '4n', time: 2.9 },
+                    { note: 'D5', dur: '8n', time: 3.4 },
+                    { note: 'E5', dur: '8n', time: 3.62 },
+                    { note: 'D5', dur: '8n', time: 3.84 },
+                    { note: 'C5', dur: '8n', time: 4.06 },
+                    { note: 'B4', dur: '4n', time: 4.28 }
+                ]
+            },
+            {
+                id: 'handel_water_music',
+                composer: '韓德爾 (Handel)',
+                title: '《水上音樂》組曲',
+                instrumentName: '皇家法國號音色',
+                synthType: 'brass',
+                hint: '輝煌燦爛的皇家進行曲風格，當初是為了英國國王在泰晤士河遊船而寫！',
+                trivia: '《水上音樂》在英國泰晤士河的船上首演，國王非常喜歡，甚至要求樂團重複演奏了三次。',
+                tempo: 115,
+                // 水上音樂 Alla Hornpipe 經典主題
+                notes: [
+                    { note: 'D5', dur: '4n', time: 0 },
+                    { note: 'G5', dur: '8n', time: 0.45 },
+                    { note: 'A5', dur: '8n', time: 0.68 },
+                    { note: 'B5', dur: '4n', time: 0.9 },
+                    { note: 'G5', dur: '4n', time: 1.35 },
+                    { note: 'D5', dur: '4n', time: 1.8 },
+                    { note: 'E5', dur: '8n', time: 2.25 },
+                    { note: 'F#5', dur: '8n', time: 2.48 },
+                    { note: 'G5', dur: '4n', time: 2.7 },
+                    { note: 'D5', dur: '4n', time: 3.15 }
+                ]
+            },
+            {
+                id: 'bach_air',
+                composer: '巴赫 (J.S. Bach)',
+                title: '《G弦之歌》（第三號管弦樂組曲）',
+                instrumentName: '抒情小提琴音色',
+                synthType: 'strings',
+                hint: '速度緩慢、深情款款，長音悠揚動人，讓人心情平靜。',
+                trivia: '這首樂曲後來被改編為只用小提琴最粗的一根弦（G弦）就能拉完，因此得名《G弦之歌》。',
+                tempo: 75,
+                // G弦之歌經典長音旋律
+                notes: [
+                    { note: 'F#5', dur: '2n.', time: 0 },
+                    { note: 'G5', dur: '8n', time: 1.3 },
+                    { note: 'E5', dur: '8n', time: 1.55 },
+                    { note: 'C#5', dur: '4n', time: 1.8 },
+                    { note: 'D5', dur: '8n', time: 2.3 },
+                    { note: 'B4', dur: '8n', time: 2.55 },
+                    { note: 'G4', dur: '2n', time: 2.8 }
+                ]
+            },
+            {
+                id: 'vivaldi_winter',
+                composer: '韋瓦第 (Vivaldi)',
+                title: '《四季》小提琴協奏曲－〈冬〉',
+                instrumentName: '急促小提琴音色',
+                synthType: 'violin',
+                hint: '緊湊急促的同音反覆，描寫寒風刺骨、人們冷得發抖跺腳的景象！',
+                trivia: '韋瓦第在〈冬〉的樂譜上寫了十四行詩，描述「在冰冷的雪地中冷得牙齒打顫」。',
+                tempo: 140,
+                // 四季〈冬〉第一樂章開場急促和弦動機
+                notes: [
+                    { note: 'C5', dur: '8n', time: 0 },
+                    { note: 'C5', dur: '8n', time: 0.2 },
+                    { note: 'C5', dur: '8n', time: 0.4 },
+                    { note: 'C5', dur: '8n', time: 0.6 },
+                    { note: 'Db5', dur: '8n', time: 0.85 },
+                    { note: 'Db5', dur: '8n', time: 1.05 },
+                    { note: 'Db5', dur: '8n', time: 1.25 },
+                    { note: 'Db5', dur: '8n', time: 1.45 },
+                    { note: 'B4', dur: '8n', time: 1.7 },
+                    { note: 'B4', dur: '8n', time: 1.9 },
+                    { note: 'B4', dur: '8n', time: 2.1 },
+                    { note: 'B4', dur: '8n', time: 2.3 }
+                ]
+            }
+        ];
+
+        // 干擾選項庫（包含巴洛克大師與常見錯誤選項，訓練學生精準辨識）
+        const ALL_COMPOSERS = [
+            '巴赫 (J.S. Bach)',
+            '韋瓦第 (Vivaldi)',
+            '韓德爾 (Handel)',
+            '帕海貝爾 (Pachelbel)',
+            '莫札特 (Mozart - 古典時期)',
+            '貝多芬 (Beethoven - 古典/浪漫)'
+        ];
+
+        const ALL_TITLES = BAROQUE_SONGS.map(s => s.title);
+
+        /**
+         * ============================================================================
+         * 遊戲狀態變數與 DOM 參照
+         * ============================================================================
+         */
+        let gameState = {
+            isPlaying: false,
+            score: 0,
+            round: 1,
+            combo: 0,
+            maxCombo: 0,
+            maxTime: 22.0,      // 最大生存時間秒數
+            timeLeft: 22.0,     // 當前剩餘時間
+            drainRate: 1.0,     // 每秒時間流逝倍率 (隨關卡微幅加快)
+            currentSong: null,
+            currentQuestionType: 'composer', // 'composer' 或 'title'
+            isAnsweringAllowed: false,
+            lastFrameTime: 0,
+            playedHistory: [],  // 紀錄本局出現過的曲目供賽後複習
+            activeNotesVisual: [] // 供 Canvas 繪製跳動音符粒子
+        };
+
+        // DOM 元素
+        const mainBody = document.getElementById('mainBody');
+        const hudHeader = document.getElementById('hudHeader');
+        const startScreen = document.getElementById('startScreen');
+        const gameScreen = document.getElementById('gameScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+
+        const roundDisplay = document.getElementById('roundDisplay');
+        const comboBadge = document.getElementById('comboBadge');
+        const comboCount = document.getElementById('comboCount');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const lifeBar = document.getElementById('lifeBar');
+        const timeText = document.getElementById('timeText');
+
+        const playingStatus = document.getElementById('playingStatus');
+        const instrumentTag = document.getElementById('instrumentTag');
+        const questionTypeBadge = document.getElementById('questionTypeBadge');
+        const questionPrompt = document.getElementById('questionPrompt');
+        const musicalHint = document.getElementById('musicalHint');
+        const optionsGrid = document.getElementById('optionsGrid');
+        const instantTrivia = document.getElementById('instantTrivia');
+        const feedbackAnchor = document.getElementById('feedbackAnchor');
+
+        const canvas = document.getElementById('visualizerCanvas');
+        const ctx = canvas.getContext('2d');
+
+        /**
+         * ============================================================================
+         * 音效與巴洛克樂器合成器引擎 (Tone.js)
+         * ============================================================================
+         */
+        let synths = {};
+        let sfxSynth = null;
+        let scheduledEvents = [];
+
+        function initAudioEngine() {
+            if (sfxSynth) return;
+
+            // 1. 大鍵琴 (清脆撥弦感)
+            synths.harpsichord = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'sawtooth' },
+                envelope: { attack: 0.005, decay: 0.35, sustain: 0.1, release: 0.3 }
+            }).toDestination();
+            synths.harpsichord.volume.value = -8;
+
+            // 2. 小提琴 / 弦樂 (悠揚弓弦感)
+            synths.violin = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'fatsawtooth', count: 2, spread: 15 },
+                envelope: { attack: 0.08, decay: 0.2, sustain: 0.6, release: 0.4 }
+            }).toDestination();
+            synths.violin.volume.value = -10;
+
+            synths.strings = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'triangle' },
+                envelope: { attack: 0.12, decay: 0.3, sustain: 0.7, release: 0.6 }
+            }).toDestination();
+            synths.strings.volume.value = -6;
+
+            // 3. 管風琴 (厚實共鳴)
+            synths.organ = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'square' },
+                envelope: { attack: 0.04, decay: 0.2, sustain: 0.85, release: 0.3 }
+            }).toDestination();
+            synths.organ.volume.value = -12;
+
+            // 4. 銅管樂器 (輝煌嘹亮)
+            synths.brass = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'sawtooth' },
+                envelope: { attack: 0.06, decay: 0.25, sustain: 0.65, release: 0.3 }
+            }).toDestination();
+            synths.brass.volume.value = -9;
+
+            // 5. 即時回饋音效合成器 (答對和弦 / 答錯不和諧音)
+            sfxSynth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'triangle' },
+                envelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.3 }
+            }).toDestination();
+            sfxSynth.volume.value = -5;
+        }
+
+        // 停止目前正在播放的樂曲排程
+        function stopCurrentMelody() {
+            scheduledEvents.forEach(id => clearTimeout(id));
+            scheduledEvents = [];
+            Object.values(synths).forEach(s => {
+                if (s && s.releaseAll) s.releaseAll();
+            });
+        }
+
+        // 播放指定巴洛克樂曲片段並觸發視覺音符跳動
+        function playSongMelody(song) {
+            stopCurrentMelody();
+            const instrument = synths[song.synthType] || synths.harpsichord;
+            const now = Tone.now();
+
+            playingStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span> 正在演奏巴洛克名曲...`;
+
+            song.notes.forEach((n, idx) => {
+                // 排程聲音
+                instrument.triggerAttackRelease(n.note, n.dur, now + n.time);
+
+                // 排程視覺音符火花
+                const timerId = setTimeout(() => {
+                    spawnVisualNote(n.note);
+                }, n.time * 1000);
+                scheduledEvents.push(timerId);
+            });
+
+            // 樂曲播畢提示
+            const totalDuration = song.notes[song.notes.length - 1].time + 0.8;
+            const endTimer = setTimeout(() => {
+                if (gameState.isPlaying && gameState.isAnsweringAllowed) {
+                    playingStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> 旋律演奏完畢（可點右上角重聽）`;
+                }
+            }, totalDuration * 1000);
+            scheduledEvents.push(endTimer);
+        }
+
+        // 即時音效：答對（華麗巴洛克大三和弦琶音，隨連擊升高音調）
+        function playCorrectSFX(combo) {
+            if (!sfxSynth) return;
+            const now = Tone.now();
+            const pitchShift = Math.min(combo, 8); // 連擊越高音越高昂
+            const baseNotes = ['C5', 'E5', 'G5', 'C6'];
+            baseNotes.forEach((note, i) => {
+                const freq = Tone.Frequency(note).transpose(pitchShift);
+                sfxSynth.triggerAttackRelease(freq, '16n', now + i * 0.055);
+            });
+        }
+
+        // 即時音效：答錯（低沉不和諧增四度警告音）
+        function playWrongSFX() {
+            if (!sfxSynth) return;
+            const now = Tone.now();
+            sfxSynth.triggerAttackRelease(['C3', 'F#3'], '8n', now);
+            sfxSynth.triggerAttackRelease(['B2', 'F3'], '4n', now + 0.14);
+        }
+
+        /**
+         * ============================================================================
+         * Canvas 視覺化音波與音符粒子動畫
+         * ============================================================================
+         */
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        }
+
+        function spawnVisualNote(noteName) {
+            const rect = canvas.getBoundingClientRect();
+            const symbols = ['♪', '♫', '♬', '𝄞'];
+            gameState.activeNotesVisual.push({
+                x: Math.random() * (rect.width - 60) + 30,
+                y: rect.height - 20,
+                vy: -1.5 - Math.random() * 1.5,
+                symbol: symbols[Math.floor(Math.random() * symbols.length)],
+                noteText: noteName,
+                alpha: 1.0,
+                size: 18 + Math.random() * 10
+            });
+        }
+
+        function renderVisualizer(timestamp) {
+            const rect = canvas.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 繪製五線譜背景線條
+            ctx.strokeStyle = 'rgba(212, 175, 55, 0.18)';
+            ctx.lineWidth = 1;
+            const staffTop = h * 0.25;
+            const lineGap = (h * 0.5) / 4;
+            for (let i = 0; i < 5; i++) {
+                const y = staffTop + i * lineGap;
+                ctx.beginPath();
+                ctx.moveTo(15, y);
+                ctx.lineTo(w - 15, y);
+                ctx.stroke();
+            }
+
+            // 繪製動態金色聲波線
+            ctx.beginPath();
+            ctx.strokeStyle = gameState.activeNotesVisual.length > 0 ? '#ffd700' : 'rgba(212, 175, 55, 0.4)';
+            ctx.lineWidth = 2.5;
+            const amplitude = gameState.activeNotesVisual.length > 0 ? 16 : 3;
+            for (let x = 15; x < w - 15; x += 4) {
+                const wave = Math.sin(x * 0.04 + timestamp * 0.008) * amplitude * Math.sin((x / w) * Math.PI);
+                const y = h / 2 + wave;
+                if (x === 15) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // 更新並繪製飄浮音符粒子
+            for (let i = gameState.activeNotesVisual.length - 1; i >= 0; i--) {
+                const p = gameState.activeNotesVisual[i];
+                p.y += p.vy;
+                p.alpha -= 0.018;
+
+                if (p.alpha <= 0) {
+                    gameState.activeNotesVisual.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = '#fde047';
+                ctx.font = `bold ${p.size}px serif`;
+                ctx.fillText(p.symbol, p.x, p.y);
+                ctx.restore();
+            }
+
+            if (gameState.isPlaying) {
+                requestAnimationFrame(renderVisualizer);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 核心遊戲流程與即時回饋邏輯
+         * ============================================================================
+         */
+        async function startGame() {
+            // 啟動瀏覽器音訊環境
+            await Tone.start();
+            initAudioEngine();
+
+            // 重置遊戲狀態
+            gameState = {
+                isPlaying: true,
+                score: 0,
+                round: 1,
+                combo: 0,
+                maxCombo: 0,
+                maxTime: 22.0,
+                timeLeft: 22.0,
+                drainRate: 1.0,
+                currentSong: null,
+                currentQuestionType: 'composer',
+                isAnsweringAllowed: false,
+                lastFrameTime: performance.now(),
+                playedHistory: [],
+                activeNotesVisual: []
+            };
+
+            // 切換畫面
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            hudHeader.classList.remove('hidden');
+            gameScreen.classList.remove('hidden');
+            gameScreen.classList.add('flex');
+
+            resizeCanvas();
+            updateHUD();
+            nextRound();
+
+            // 啟動生存計時主迴圈與視覺動畫
+            requestAnimationFrame(gameLoop);
+            requestAnimationFrame(renderVisualizer);
+        }
+
+        // 生存時間倒數主迴圈
+        function gameLoop(now) {
+            if (!gameState.isPlaying) return;
+
+            const deltaSeconds = (now - gameState.lastFrameTime) / 1000;
+            gameState.lastFrameTime = now;
+
+            // 只有在允許作答時才扣除生存時間（轉場動畫期間給予 0.6 秒喘息，體驗更佳）
+            if (gameState.isAnsweringAllowed) {
+                gameState.timeLeft -= deltaSeconds * gameState.drainRate;
+            }
+
+            if (gameState.timeLeft <= 0) {
+                gameState.timeLeft = 0;
+                updateHUD();
+                endGame();
+                return;
+            }
+
+            updateHUD();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 更新頂部血條與分數顯示
+        function updateHUD() {
+            roundDisplay.textContent = gameState.round;
+            scoreDisplay.textContent = gameState.score;
+
+            if (gameState.combo >= 2) {
+                comboBadge.classList.remove('hidden');
+                comboCount.textContent = gameState.combo;
+            } else {
+                comboBadge.classList.add('hidden');
+            }
+
+            const pct = Math.max(0, Math.min(100, (gameState.timeLeft / gameState.maxTime) * 100));
+            lifeBar.style.width = `${pct}%`;
+            timeText.textContent = gameState.timeLeft.toFixed(1);
+
+            // 血條顏色隨危險程度即時變色
+            if (pct > 50) {
+                lifeBar.className = 'h-full rounded-full transition-all duration-75 ease-linear bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-300';
+            } else if (pct > 25) {
+                lifeBar.className = 'h-full rounded-full transition-all duration-75 ease-linear bg-gradient-to-r from-amber-500 to-yellow-400';
+            } else {
+                lifeBar.className = 'h-full rounded-full transition-all duration-75 ease-linear bg-gradient-to-r from-red-600 to-rose-500 animate-pulse';
+            }
+        }
+
+        // 產生浮動即時回饋文字 (+3.5秒 / -4.0秒)
+        function showFloatingFeedback(text, isPositive) {
+            const el = document.createElement('div');
+            el.className = `floating-feedback text-xl sm:text-2xl ${isPositive ? 'text-emerald-300' : 'text-rose-400'}`;
+            el.textContent = text;
+            feedbackAnchor.appendChild(el);
+            setTimeout(() => el.remove(), 950);
+        }
+
+        // 觸發畫面邊框閃光回饋
+        function triggerScreenFlash(type) {
+            mainBody.classList.remove('damage-flash', 'heal-flash');
+            void mainBody.offsetWidth; // 強制重繪以重新觸發動畫
+            mainBody.classList.add(type === 'heal' ? 'heal-flash' : 'damage-flash');
+        }
+
+        // 進入下一題（下一樂章）
+        function nextRound() {
+            if (!gameState.isPlaying) return;
+
+            // 挑選一首與上一首不同的巴洛克名曲
+            let candidates = BAROQUE_SONGS.filter(s => !gameState.currentSong || s.id !== gameState.currentSong.id);
+            const song = candidates[Math.floor(Math.random() * candidates.length)];
+            gameState.currentSong = song;
+
+            // 記錄到本局複習清單（避免重複）
+            if (!gameState.playedHistory.some(item => item.id === song.id)) {
+                gameState.playedHistory.push(song);
+            }
+
+            // 隨機決定題型：猜作曲家 或 猜曲名
+            const qType = Math.random() < 0.5 ? 'composer' : 'title';
+            gameState.currentQuestionType = qType;
+
+            // 更新題目 UI
+            instrumentTag.textContent = `樂器音色：${song.instrumentName}`;
+            musicalHint.textContent = `💡 音樂線索：${song.hint}`;
+
+            let correctAnswer = '';
+            let distractors = [];
+
+            if (qType === 'composer') {
+                questionTypeBadge.textContent = '題型 A：聽旋律辨識作曲家';
+                questionPrompt.textContent = '這首經典旋律是由哪一位大師所創作？';
+                correctAnswer = song.composer;
+                distractors = ALL_COMPOSERS.filter(c => c !== correctAnswer);
+            } else {
+                questionTypeBadge.textContent = '題型 B：聽旋律辨識曲名';
+                questionPrompt.textContent = `這首由「${song.composer}」創作的名曲名稱是？`;
+                correctAnswer = song.title;
+                distractors = ALL_TITLES.filter(t => t !== correctAnswer);
+            }
+
+            // 洗牌並選出 3 個干擾項 + 1 個正解
+            distractors.sort(() => Math.random() - 0.5);
+            const choices = [correctAnswer, ...distractors.slice(0, 3)].sort(() => Math.random() - 0.5);
+
+            // 生成按鈕
+            optionsGrid.innerHTML = '';
+            const labels = ['A', 'B', 'C', 'D'];
+            choices.forEach((choiceText, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-baroque rounded-xl p-3.5 sm:p-4 text-left font-bold text-sm sm:text-base flex items-center gap-3 cursor-pointer';
+                btn.innerHTML = `
+                    <span class="w-7 h-7 rounded-full bg-amber-500/20 border border-amber-400/60 flex items-center justify-center text-amber-300 text-xs shrink-0">
+                        ${labels[idx]}
+                    </span>
+                    <span class="leading-snug">${choiceText}</span>
+                `;
+                btn.addEventListener('click', () => handleAnswer(btn, choiceText, correctAnswer));
+                optionsGrid.appendChild(btn);
+            });
+
+            // 隨關卡微幅提升時間流逝速度（增加生存緊張感，上限 1.65 倍）
+            gameState.drainRate = Math.min(1.65, 1.0 + (gameState.round - 1) * 0.05);
+            gameState.isAnsweringAllowed = true;
+
+            // 立即演奏該曲旋律
+            playSongMelody(song);
+        }
+
+        // 處理玩家點擊選項（毫秒級即時回饋）
+        function handleAnswer(clickedBtn, selectedText, correctAnswer) {
+            if (!gameState.isAnsweringAllowed || !gameState.isPlaying) return;
+            gameState.isAnsweringAllowed = false;
+
+            const allButtons = optionsGrid.querySelectorAll('button');
+            allButtons.forEach(b => b.disabled = true);
+
+            const isCorrect = selectedText === correctAnswer;
+
+            if (isCorrect) {
+                // 1. 視覺與聲音即時正回饋
+                clickedBtn.classList.add('btn-correct');
+                playCorrectSFX(gameState.combo);
+                triggerScreenFlash('heal');
+
+                // 2. 生存時間與分數計算
+                gameState.combo += 1;
+                if (gameState.combo > gameState.maxCombo) {
+                    gameState.maxCombo = gameState.combo;
+                }
+
+                const timeBonus = 3.5;
+                gameState.timeLeft = Math.min(gameState.maxTime, gameState.timeLeft + timeBonus);
+
+                const pointsEarned = 100 + (gameState.combo - 1) * 25;
+                gameState.score += pointsEarned;
+
+                showFloatingFeedback(`✨ 正確！+${timeBonus}秒 / +${pointsEarned}分`, true);
+                instantTrivia.innerHTML = `<span class="text-emerald-300 font-bold">✅ 音樂小百科：</span>${gameState.currentSong.trivia}`;
+
+                updateHUD();
+
+                // 0.85 秒後無縫進入下一首樂曲，保持節奏緊湊
+                setTimeout(() => {
+                    if (gameState.isPlaying) {
+                        gameState.round += 1;
+                        nextRound();
+                    }
+                }, 850);
+
+            } else {
+                // 1. 視覺與聲音即時負回饋（震動 + 紅光 + 不和諧音）
+                clickedBtn.classList.add('btn-wrong');
+                playWrongSFX();
+                triggerScreenFlash('damage');
+
+                // 標示出正確答案讓學生立刻學習
+                allButtons.forEach(btn => {
+                    if (btn.textContent.includes(correctAnswer)) {
+                        btn.classList.add('btn-correct');
+                    }
+                });
+
+                // 2. 生存懲罰：中斷連擊並扣除 4 秒生存時間
+                gameState.combo = 0;
+                const timePenalty = 4.0;
+                gameState.timeLeft = Math.max(0, gameState.timeLeft - timePenalty);
+
+                showFloatingFeedback(`💥 答錯了！-${timePenalty}秒`, false);
+                instantTrivia.innerHTML = `<span class="text-rose-300 font-bold">❌ 正解是「${correctAnswer}」：</span>${gameState.currentSong.trivia}`;
+
+                updateHUD();
+
+                if (gameState.timeLeft <= 0) {
+                    setTimeout(() => endGame(), 600);
+                } else {
+                    // 1.3 秒讓學生看清正解後進入下一題
+                    setTimeout(() => {
+                        if (gameState.isPlaying) {
+                            gameState.round += 1;
+                            nextRound();
+                        }
+                    }, 1300);
+                }
+            }
+        }
+
+        // 結束遊戲並展示學習回顧
+        function endGame() {
+            gameState.isPlaying = false;
+            gameState.isAnsweringAllowed = false;
+            stopCurrentMelody();
+            playWrongSFX();
+
+            hudHeader.classList.add('hidden');
+            gameScreen.classList.add('hidden');
+            gameScreen.classList.remove('flex');
+            gameOverScreen.classList.remove('hidden');
+            gameOverScreen.classList.add('flex');
+
+            // 填入成績
+            document.getElementById('finalScore').textContent = gameState.score;
+            document.getElementById('finalRounds').textContent = gameState.round - 1;
+            document.getElementById('finalMaxCombo').textContent = gameState.maxCombo;
+
+            // 依據分數頒發巴洛克音樂家稱號
+            const rankTitleEl = document.getElementById('rankTitle');
+            if (gameState.score >= 1500) {
+                rankTitleEl.textContent = '👑 稱號：巴洛克皇家宮廷樂長';
+            } else if (gameState.score >= 800) {
+                rankTitleEl.textContent = '🎻 稱號：首席大鍵琴演奏家';
+            } else if (gameState.score >= 300) {
+                rankTitleEl.textContent = '🎼 稱號：宮廷弦樂團樂師';
+            } else {
+                rankTitleEl.textContent = '🎵 稱號：音樂廳見習學徒';
+            }
+
+            // 生成本場出現過的樂曲回顧清單（可點擊試聽）
+            const reviewList = document.getElementById('reviewList');
+            reviewList.innerHTML = '';
+            gameState.playedHistory.forEach(song => {
+                const li = document.createElement('li');
+                li.className = 'p-2.5 rounded-lg bg-amber-950/60 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+                li.innerHTML = `
+                    <div>
+                        <div class="font-bold text-yellow-300">${song.composer} － ${song.title}</div>
+                        <div class="text-amber-100/80 text-xs mt-0.5">${song.trivia}</div>
+                    </div>
+                    <button class="px-3 py-1.5 rounded bg-amber-700 hover:bg-amber-600 text-white text-xs font-bold shrink-0 self-start sm:self-center cursor-pointer transition">
+                        ▶ 試聽旋律
+                    </button>
+                `;
+                li.querySelector('button').addEventListener('click', () => {
+                    playSongMelody(song);
+                });
+                reviewList.appendChild(li);
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 事件監聽綁定
+         * ============================================================================
+         */
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('restartBtn').addEventListener('click', startGame);
+        document.getElementById('replayBtn').addEventListener('click', () => {
+            if (gameState.isPlaying && gameState.currentSong) {
+                playSongMelody(gameState.currentSong);
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            if (gameState.isPlaying) {
+                resizeCanvas();
+            }
+        });
+    </script>
+</body>
+</html>
